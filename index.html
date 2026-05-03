@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Reaction Timer</title>
+  <meta name="description" content="A Three.js powered reaction timer game portfolio project." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --text: #f1f5f9;
+      --ready: #10b981;
+      --waiting: #f59e0b;
+      --results: #3b82f6;
+      --error: #ef4444;
+      --muted: #94a3b8;
+      --shadow: 0 16px 40px rgba(2, 6, 23, 0.45);
+      --radius: 18px;
+      --ring: rgba(59, 130, 246, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 15% 15%, #1a2740 0%, var(--bg) 48%),
+                  radial-gradient(circle at 85% 85%, #13243c 0%, var(--bg) 44%);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+
+    .app {
+      width: min(1050px, 100%);
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 18px;
+    }
+
+    .panel {
+      background: linear-gradient(160deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.95));
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .scene-wrap {
+      position: relative;
+      min-height: 410px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #scene {
+      width: 100%;
+      height: 100%;
+      display: block;
+      min-height: 410px;
+      touch-action: manipulation;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      padding: 16px;
+      text-align: center;
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.02), rgba(15, 23, 42, 0.32));
+    }
+
+    .state-badge {
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #fff;
+      background: rgba(148, 163, 184, 0.35);
+      border: 1px solid rgba(241, 245, 249, 0.28);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud {
+      padding: 22px;
+      display: grid;
+      gap: 16px;
+      align-content: start;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Outfit, Poppins, Inter, sans-serif;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      line-height: 1.06;
+      font-size: clamp(1.65rem, 3.5vw, 2.25rem);
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .callout {
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.48);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      min-height: 74px;
+      display: grid;
+      align-content: center;
+      gap: 5px;
+    }
+
+    .status {
+      font-size: 1.03rem;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .message {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .result {
+      margin: 0;
+      font-family: Outfit, Poppins, Inter, sans-serif;
+      font-size: clamp(1.7rem, 4.4vw, 2.5rem);
+      font-weight: 700;
+      color: var(--results);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(241, 245, 249, 0.16);
+      border-radius: 11px;
+      background: rgba(30, 41, 59, 0.92);
+      color: var(--text);
+      padding: 10px 16px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 160ms ease, background-color 160ms ease;
+      min-height: 42px;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(241, 245, 249, 0.36);
+    }
+
+    button:active {
+      transform: translateY(0);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(160deg, #2563eb, #3b82f6);
+      border-color: rgba(147, 197, 253, 0.4);
+    }
+
+    .btn-danger {
+      background: linear-gradient(160deg, #b91c1c, #ef4444);
+      border-color: rgba(252, 165, 165, 0.42);
+    }
+
+    .btn-neutral {
+      background: rgba(15, 23, 42, 0.9);
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    .stat-label {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      margin: 7px 0 0;
+      font-family: Outfit, Poppins, Inter, sans-serif;
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .sr-only {
+      border: 0;
+      clip: rect(0 0 0 0);
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      padding: 0;
+      position: absolute;
+      width: 1px;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 940px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .scene-wrap,
+      #scene {
+        min-height: 345px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      body {
+        padding: 12px;
+      }
+
+      .hud {
+        padding: 16px;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        flex-direction: column;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="Reaction timer game">
+    <section class="panel scene-wrap" aria-live="polite">
+      <canvas id="scene" aria-label="3D game scene"></canvas>
+      <div class="overlay">
+        <span id="stateBadge" class="state-badge">Idle</span>
+      </div>
+    </section>
+
+    <section class="panel hud">
+      <header>
+        <h1>3D Reaction Timer</h1>
+        <p class="sub">Wait for the 3D stimulus to turn green, then react as fast as possible.</p>
+      </header>
+
+      <div class="callout">
+        <div id="status" class="status">Press Start to begin.</div>
+        <p id="message" class="message">Stimulus appears after a random 1 to 5 second delay.</p>
+        <p id="result" class="result">-- ms</p>
+      </div>
+
+      <div class="controls" role="group" aria-label="Game controls">
+        <button id="startBtn" class="btn-primary" type="button">Start</button>
+        <button id="stopBtn" class="btn-danger" type="button" disabled>Stop</button>
+        <button id="resetBtn" class="btn-neutral" type="button">Reset</button>
+      </div>
+
+      <p class="hint">React by tapping/clicking anywhere on the 3D panel or pressing Space. Clicking too early triggers a false start.</p>
+
+      <div class="grid" aria-label="Session statistics">
+        <article class="stat">
+          <p class="stat-label">Attempts</p>
+          <p id="attemptsStat" class="stat-value">0</p>
+        </article>
+        <article class="stat">
+          <p class="stat-label">Best</p>
+          <p id="bestStat" class="stat-value">-- ms</p>
+        </article>
+        <article class="stat">
+          <p class="stat-label">Average</p>
+          <p id="avgStat" class="stat-value">-- ms</p>
+        </article>
+      </div>
+
+      <div class="sr-only" id="announcer" aria-live="assertive"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
+
+    const GAME_STATES = Object.freeze({
+      IDLE: 'idle',
+      WAITING: 'waiting',
+      READY: 'ready',
+      RESULT: 'result',
+      FALSE_START: 'false_start',
+      STOPPED: 'stopped',
+      ERROR: 'error'
+    });
+
+    const COLORS = Object.freeze({
+      idle: 0x64748b,
+      waiting: 0xf59e0b,
+      ready: 0x10b981,
+      result: 0x3b82f6,
+      falseStart: 0xef4444
+    });
+
+    const ui = {
+      canvas: document.getElementById('scene'),
+      startBtn: document.getElementById('startBtn'),
+      stopBtn: document.getElementById('stopBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      status: document.getElementById('status'),
+      message: document.getElementById('message'),
+      result: document.getElementById('result'),
+      stateBadge: document.getElementById('stateBadge'),
+      attemptsStat: document.getElementById('attemptsStat'),
+      bestStat: document.getElementById('bestStat'),
+      avgStat: document.getElementById('avgStat'),
+      announcer: document.getElementById('announcer')
+    };
+
+    const game = {
+      state: GAME_STATES.IDLE,
+      timerId: null,
+      stimulusStartedAt: 0,
+      waitingDelayMs: 0,
+      attempts: 0,
+      best: null,
+      totalMs: 0,
+      lastReactionMs: null,
+      destroyed: false
+    };
+
+    const sceneData = {
+      renderer: null,
+      scene: null,
+      camera: null,
+      clock: null,
+      ambient: null,
+      keyLight: null,
+      rimLight: null,
+      group: null,
+      ring: null,
+      pulse: null,
+      core: null,
+      running: false,
+      rafId: null
+    };
+
+    function clampPixelRatio() {
+      return Math.min(window.devicePixelRatio || 1, 1.8);
+    }
+
+    function randomDelayMs() {
+      return Math.floor(1000 + Math.random() * 4000);
+    }
+
+    function formatMs(value) {
+      return `${Math.round(value)} ms`;
+    }
+
+    function updateStats() {
+      ui.attemptsStat.textContent = String(game.attempts);
+      ui.bestStat.textContent = game.best === null ? '-- ms' : formatMs(game.best);
+      ui.avgStat.textContent = game.attempts === 0 ? '-- ms' : formatMs(game.totalMs / game.attempts);
+    }
+
+    function setStatus(statusText, messageText, colorHex, badgeLabel) {
+      ui.status.textContent = statusText;
+      ui.message.textContent = messageText;
+      ui.stateBadge.textContent = badgeLabel;
+      ui.stateBadge.style.background = `${colorHex}cc`;
+      ui.stateBadge.style.borderColor = '#ffffff4d';
+    }
+
+    function updateButtons() {
+      const running = game.state === GAME_STATES.WAITING || game.state === GAME_STATES.READY;
+      ui.startBtn.disabled = running || game.state === GAME_STATES.ERROR;
+      ui.stopBtn.disabled = !running;
+      ui.resetBtn.disabled = game.state === GAME_STATES.ERROR;
+    }
+
+    function announce(text) {
+      ui.announcer.textContent = text;
+    }
+
+    function clearWaitTimer() {
+      if (game.timerId !== null) {
+        window.clearTimeout(game.timerId);
+        game.timerId = null;
+      }
+    }
+
+    function setSceneStateVisuals(state) {
+      if (!sceneData.pulse || !sceneData.core || !sceneData.ring || !sceneData.keyLight) {
+        return;
+      }
+
+      if (state === GAME_STATES.WAITING) {
+        sceneData.core.material.color.setHex(COLORS.waiting);
+        sceneData.pulse.material.color.setHex(COLORS.waiting);
+        sceneData.pulse.material.opacity = 0.4;
+        sceneData.ring.material.color.setHex(COLORS.waiting);
+        sceneData.keyLight.color.setHex(COLORS.waiting);
+      } else if (state === GAME_STATES.READY) {
+        sceneData.core.material.color.setHex(COLORS.ready);
+        sceneData.pulse.material.color.setHex(COLORS.ready);
+        sceneData.pulse.material.opacity = 0.55;
+        sceneData.ring.material.color.setHex(COLORS.ready);
+        sceneData.keyLight.color.setHex(COLORS.ready);
+      } else if (state === GAME_STATES.RESULT || state === GAME_STATES.STOPPED) {
+        sceneData.core.material.color.setHex(COLORS.result);
+        sceneData.pulse.material.color.setHex(COLORS.result);
+        sceneData.pulse.material.opacity = 0.35;
+        sceneData.ring.material.color.setHex(COLORS.result);
+        sceneData.keyLight.color.setHex(COLORS.result);
+      } else if (state === GAME_STATES.FALSE_START || state === GAME_STATES.ERROR) {
+        sceneData.core.material.color.setHex(COLORS.falseStart);
+        sceneData.pulse.material.color.setHex(COLORS.falseStart);
+        sceneData.pulse.material.opacity = 0.38;
+        sceneData.ring.material.color.setHex(COLORS.falseStart);
+        sceneData.keyLight.color.setHex(COLORS.falseStart);
+      } else {
+        sceneData.core.material.color.setHex(COLORS.idle);
+        sceneData.pulse.material.color.setHex(COLORS.idle);
+        sceneData.pulse.material.opacity = 0.28;
+        sceneData.ring.material.color.setHex(COLORS.idle);
+        sceneData.keyLight.color.setHex(COLORS.idle);
+      }
+    }
+
+    function setGameState(nextState) {
+      game.state = nextState;
+      setSceneStateVisuals(nextState);
+      updateButtons();
+
+      switch (nextState) {
+        case GAME_STATES.IDLE: {
+          setStatus('Press Start to begin.', 'Stimulus appears after a random 1 to 5 second delay.', '#64748b', 'Idle');
+          if (game.lastReactionMs === null) {
+            ui.result.textContent = '-- ms';
+          }
+          break;
+        }
+        case GAME_STATES.WAITING: {
+          setStatus('Get ready...', 'Wait for green before reacting.', '#f59e0b', 'Waiting');
+          ui.result.textContent = '-- ms';
+          break;
+        }
+        case GAME_STATES.READY: {
+          setStatus('React now!', 'Tap/click the 3D panel or press Space immediately.', '#10b981', 'Ready');
+          break;
+        }
+        case GAME_STATES.RESULT: {
+          setStatus('Reaction captured.', 'Press Start for another attempt.', '#3b82f6', 'Result');
+          break;
+        }
+        case GAME_STATES.FALSE_START: {
+          setStatus('False start.', 'You reacted before the signal. Try again.', '#ef4444', 'False Start');
+          break;
+        }
+        case GAME_STATES.STOPPED: {
+          setStatus('Round stopped.', 'Press Start to run a new attempt.', '#3b82f6', 'Stopped');
+          break;
+        }
+        case GAME_STATES.ERROR: {
+          setStatus('Rendering error.', 'Unable to initialize 3D scene.', '#ef4444', 'Error');
+          break;
+        }
+      }
+    }
+
+    function scheduleStimulus() {
+      clearWaitTimer();
+      game.waitingDelayMs = randomDelayMs();
+      game.timerId = window.setTimeout(() => {
+        game.timerId = null;
+        if (game.state !== GAME_STATES.WAITING) {
+          return;
+        }
+        game.stimulusStartedAt = performance.now();
+        setGameState(GAME_STATES.READY);
+        announce('React now');
+      }, game.waitingDelayMs);
+    }
+
+    function startRound() {
+      if (game.destroyed || game.state === GAME_STATES.ERROR) {
+        return;
+      }
+      game.lastReactionMs = null;
+      setGameState(GAME_STATES.WAITING);
+      scheduleStimulus();
+      announce('Round started. Wait for green signal.');
+    }
+
+    function stopRound() {
+      if (game.state !== GAME_STATES.WAITING && game.state !== GAME_STATES.READY) {
+        return;
+      }
+      clearWaitTimer();
+      game.stimulusStartedAt = 0;
+      game.lastReactionMs = null;
+      ui.result.textContent = '-- ms';
+      setGameState(GAME_STATES.STOPPED);
+      announce('Round stopped');
+    }
+
+    function handleFalseStart() {
+      clearWaitTimer();
+      game.stimulusStartedAt = 0;
+      game.lastReactionMs = null;
+      ui.result.textContent = 'Too soon';
+      setGameState(GAME_STATES.FALSE_START);
+      announce('False start. You reacted too soon.');
+    }
+
+    function registerReaction() {
+      if (game.state === GAME_STATES.WAITING) {
+        handleFalseStart();
+        return;
+      }
+      if (game.state !== GAME_STATES.READY) {
+        return;
+      }
+
+      const now = performance.now();
+      const elapsed = now - game.stimulusStartedAt;
+
+      if (!Number.isFinite(elapsed) || elapsed < 0) {
+        ui.result.textContent = 'Error';
+        setGameState(GAME_STATES.ERROR);
+        announce('Timing error');
+        return;
+      }
+
+      game.lastReactionMs = elapsed;
+      game.attempts += 1;
+      game.totalMs += elapsed;
+      game.best = game.best === null ? elapsed : Math.min(game.best, elapsed);
+      ui.result.textContent = formatMs(elapsed);
+      updateStats();
+      setGameState(GAME_STATES.RESULT);
+      announce(`Reaction time ${Math.round(elapsed)} milliseconds`);
+    }
+
+    function resetSession() {
+      clearWaitTimer();
+      game.state = GAME_STATES.IDLE;
+      game.stimulusStartedAt = 0;
+      game.waitingDelayMs = 0;
+      game.attempts = 0;
+      game.best = null;
+      game.totalMs = 0;
+      game.lastReactionMs = null;
+      ui.result.textContent = '-- ms';
+      updateStats();
+      setGameState(GAME_STATES.IDLE);
+      announce('Session reset');
+    }
+
+    function onKeydown(event) {
+      if (event.code !== 'Space') {
+        return;
+      }
+      event.preventDefault();
+      registerReaction();
+    }
+
+    function onCanvasPointerDown() {
+      registerReaction();
+    }
+
+    function resizeRenderer() {
+      if (!sceneData.renderer || !sceneData.camera) {
+        return;
+      }
+      const rect = ui.canvas.getBoundingClientRect();
+      const width = Math.max(1, Math.floor(rect.width));
+      const height = Math.max(1, Math.floor(rect.height));
+      sceneData.renderer.setPixelRatio(clampPixelRatio());
+      sceneData.renderer.setSize(width, height, false);
+      sceneData.camera.aspect = width / height;
+      sceneData.camera.updateProjectionMatrix();
+    }
+
+    function animate() {
+      if (!sceneData.running || !sceneData.clock || !sceneData.group || !sceneData.ring || !sceneData.pulse || !sceneData.renderer || !sceneData.scene || !sceneData.camera) {
+        return;
+      }
+
+      const t = sceneData.clock.getElapsedTime();
+      const pulseScale = game.state === GAME_STATES.READY ? 1.1 + Math.sin(t * 9) * 0.1 : 1 + Math.sin(t * 3.2) * 0.04;
+      const ringScale = game.state === GAME_STATES.WAITING ? 1 + Math.sin(t * 6) * 0.06 : 1 + Math.sin(t * 2.8) * 0.03;
+
+      sceneData.group.rotation.y += 0.008;
+      sceneData.group.rotation.x = Math.sin(t * 0.9) * 0.18;
+      sceneData.ring.rotation.z -= 0.012;
+      sceneData.ring.scale.setScalar(ringScale);
+      sceneData.pulse.scale.setScalar(pulseScale);
+
+      sceneData.renderer.render(sceneData.scene, sceneData.camera);
+      sceneData.rafId = window.requestAnimationFrame(animate);
+    }
+
+    function setupScene() {
+      const renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+      renderer.setClearColor(0x000000, 0);
+      renderer.setPixelRatio(clampPixelRatio());
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
+      camera.position.set(0, 1.2, 5.5);
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.52);
+      const keyLight = new THREE.DirectionalLight(COLORS.idle, 1.35);
+      keyLight.position.set(3.5, 4.5, 3.5);
+      const rimLight = new THREE.PointLight(0x3b82f6, 0.85, 16);
+      rimLight.position.set(-3.2, 1.8, -3.4);
+
+      scene.add(ambient, keyLight, rimLight);
+
+      const group = new THREE.Group();
+
+      const core = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1, 1),
+        new THREE.MeshStandardMaterial({
+          color: COLORS.idle,
+          metalness: 0.28,
+          roughness: 0.25,
+          emissive: 0x0b1220,
+          emissiveIntensity: 0.2
+        })
+      );
+
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.09, 22, 120),
+        new THREE.MeshStandardMaterial({ color: COLORS.idle, metalness: 0.15, roughness: 0.34 })
+      );
+      ring.rotation.x = Math.PI / 3;
+
+      const pulse = new THREE.Mesh(
+        new THREE.SphereGeometry(1.35, 32, 32),
+        new THREE.MeshBasicMaterial({ color: COLORS.idle, transparent: true, opacity: 0.28 })
+      );
+
+      group.add(pulse, ring, core);
+      scene.add(group);
+
+      sceneData.renderer = renderer;
+      sceneData.scene = scene;
+      sceneData.camera = camera;
+      sceneData.clock = new THREE.Clock();
+      sceneData.ambient = ambient;
+      sceneData.keyLight = keyLight;
+      sceneData.rimLight = rimLight;
+      sceneData.group = group;
+      sceneData.ring = ring;
+      sceneData.pulse = pulse;
+      sceneData.core = core;
+      sceneData.running = true;
+
+      resizeRenderer();
+      animate();
+    }
+
+    function disposeScene() {
+      if (sceneData.rafId !== null) {
+        window.cancelAnimationFrame(sceneData.rafId);
+      }
+      sceneData.running = false;
+
+      if (sceneData.group) {
+        sceneData.group.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.geometry?.dispose();
+            if (Array.isArray(obj.material)) {
+              obj.material.forEach((m) => m.dispose());
+            } else {
+              obj.material?.dispose();
+            }
+          }
+        });
+      }
+
+      sceneData.renderer?.dispose();
+    }
+
+    function onVisibilityChange() {
+      if (document.hidden && game.state === GAME_STATES.WAITING) {
+        stopRound();
+      }
+    }
+
+    function bindEvents() {
+      ui.startBtn.addEventListener('click', startRound);
+      ui.stopBtn.addEventListener('click', stopRound);
+      ui.resetBtn.addEventListener('click', resetSession);
+      ui.canvas.addEventListener('pointerdown', onCanvasPointerDown, { passive: true });
+      window.addEventListener('keydown', onKeydown);
+      window.addEventListener('resize', resizeRenderer);
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      window.addEventListener('beforeunload', () => {
+        clearWaitTimer();
+        disposeScene();
+        game.destroyed = true;
+      });
+    }
+
+    function boot() {
+      try {
+        setupScene();
+        bindEvents();
+        updateStats();
+        setGameState(GAME_STATES.IDLE);
+      } catch (error) {
+        console.error('Initialization failed:', error);
+        setGameState(GAME_STATES.ERROR);
+        ui.startBtn.disabled = true;
+        ui.stopBtn.disabled = true;
+        ui.resetBtn.disabled = true;
+        ui.result.textContent = 'Error';
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>
